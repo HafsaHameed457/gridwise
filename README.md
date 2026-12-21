@@ -1,5 +1,7 @@
 # GridWise
 
+[![CI](https://github.com/HafsaHameed457/gridwise/actions/workflows/ci.yml/badge.svg)](https://github.com/HafsaHameed457/gridwise/actions/workflows/ci.yml)
+
 Energy & industrial sustainability intelligence platform.
 
 API-first service for exploring public energy data, estimating electricity-related
