@@ -1,0 +1,28 @@
+# GridWise
+
+Energy & industrial sustainability intelligence platform.
+
+API-first service for exploring public energy data, estimating electricity-related
+emissions with documented factors, retrieving industrial-efficiency guidance, and
+producing evidence-backed reports.
+
+## Status
+
+Early development. The project blueprint lives in `plan.md` (kept local, not tracked).
+
+## Layout
+
+- `src/gridwise/` — application package
+- `tests/` — unit, integration, contract, security, evaluation and end-to-end tests
+
+## Development
+
+Requires Python 3.12+.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate   # Windows
+pip install -e ".[dev]"
+pytest
+ruff check .
+```
