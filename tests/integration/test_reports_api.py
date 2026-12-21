@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -17,6 +18,7 @@ from gridwise.emissions.models import EmissionFactor
 from gridwise.energy_data.models import Geography, Indicator, Observation, Unit
 from gridwise.identity.api_keys import generate_api_key
 from gridwise.identity.models import ApiKey, Membership, Role, User
+from gridwise.llm import LlmError, Narrator, get_narrator
 from gridwise.organizations.models import Organization
 from gridwise.sources.models import DatasetRelease, DataSource
 
@@ -157,6 +159,12 @@ def _body(ids: dict[str, str]) -> dict[str, Any]:
     }
 
 
+def _override_narrator(client: TestClient, narrator: Narrator | None) -> None:
+    app = client.app
+    assert isinstance(app, FastAPI)
+    app.dependency_overrides[get_narrator] = lambda: narrator
+
+
 def test_report_creation_requires_auth(
     client_and_ids: tuple[TestClient, dict[str, str]],
 ) -> None:
@@ -205,3 +213,44 @@ def test_report_of_another_organization_is_hidden(
     )
 
     assert response.status_code == 404
+
+
+def test_report_includes_llm_narrative_when_requested(
+    client_and_ids: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, ids = client_and_ids
+    _override_narrator(client, lambda prompt: "Generated summary text.")
+
+    created = client.post(
+        "/api/v1/reports",
+        json={**_body(ids), "narrative": True},
+        headers={"Authorization": f"Bearer {ids['api_key']}"},
+    )
+
+    assert created.status_code == 201
+    body = created.json()
+    assert "AI-generated summary" in body["artifact"]
+    assert "Generated summary text." in body["artifact"]
+    assert body["reproducibility_manifest"]["llm_narrative"] is True
+
+
+def test_report_falls_back_when_narrative_fails(
+    client_and_ids: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, ids = client_and_ids
+
+    def broken(prompt: str) -> str:
+        raise LlmError("provider down")
+
+    _override_narrator(client, broken)
+
+    created = client.post(
+        "/api/v1/reports",
+        json={**_body(ids), "narrative": True},
+        headers={"Authorization": f"Bearer {ids['api_key']}"},
+    )
+
+    assert created.status_code == 201
+    body = created.json()
+    assert "AI-generated summary" not in body["artifact"]
+    assert body["reproducibility_manifest"]["llm_narrative"] is False

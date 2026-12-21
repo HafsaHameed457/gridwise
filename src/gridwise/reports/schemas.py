@@ -12,6 +12,7 @@ class ReportRequest(BaseModel):
     guidance_query: str = Field(min_length=1)
     start: date | None = None
     end: date | None = None
+    narrative: bool = False
 
 
 class ReportResponse(BaseModel):

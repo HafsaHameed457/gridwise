@@ -1,15 +1,19 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from gridwise.config import get_settings
 from gridwise.documents.embeddings import get_embedder
 from gridwise.identity.dependencies import OrganizationDep, SessionDep
+from gridwise.llm import Narrator, get_narrator
 from gridwise.reports.models import Report
 from gridwise.reports.schemas import ReportRequest, ReportResponse
 from gridwise.reports.service import ReportError, ReportParameters, build_report
 
 router = APIRouter(prefix=get_settings().api_v1_prefix, tags=["reports"])
+
+NarratorDep = Annotated[Narrator | None, Depends(get_narrator)]
 
 
 def _to_response(report: Report) -> ReportResponse:
@@ -29,6 +33,7 @@ def create_report(
     request: ReportRequest,
     organization: OrganizationDep,
     session: SessionDep,
+    narrator: NarratorDep,
 ) -> ReportResponse:
     try:
         report = build_report(
@@ -43,6 +48,7 @@ def create_report(
                 end=request.end,
             ),
             embedder=get_embedder(),
+            narrator=narrator if request.narrative else None,
         )
     except ReportError as exc:
         raise HTTPException(

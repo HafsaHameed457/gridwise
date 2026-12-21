@@ -12,6 +12,7 @@ from gridwise.documents.retrieval import SearchHit, search_chunks
 from gridwise.emissions.calculation import CalculationTrace, Factor, calculate_electricity_emissions
 from gridwise.emissions.models import EmissionFactor
 from gridwise.energy_data.series import Series, get_series
+from gridwise.llm import LlmError, Narrator
 from gridwise.organizations.models import Organization
 from gridwise.reports.models import Report
 
@@ -54,6 +55,29 @@ def _parameters_payload(parameters: ReportParameters) -> dict[str, Any]:
     }
 
 
+def _narrative_prompt(
+    *,
+    organization: Organization,
+    series: Series,
+    total: Decimal,
+    unit: str,
+    trace: CalculationTrace,
+    guidance: list[SearchHit],
+) -> str:
+    titles = ", ".join(hit.document_title for hit in guidance[:3]) or "none"
+    return (
+        "Write a 3-4 sentence executive summary for an energy report. "
+        "Use ONLY these facts and numbers; do not invent data, factors, or savings.\n"
+        f"Organization: {organization.name}\n"
+        f"Period: {series.points[0].period_start} to {series.points[-1].period_end}\n"
+        f"Total electricity: {total} {unit} across {len(series.points)} observations\n"
+        f"Estimated emissions: {trace.result_value} {trace.result_unit}"
+        f" ({trace.pollutant}, location-based)\n"
+        f"Guidance retrieved: {titles}\n"
+        "Mention that the estimate is not an audited inventory."
+    )
+
+
 def _render_markdown(
     *,
     organization: Organization,
@@ -65,6 +89,7 @@ def _render_markdown(
     factor: EmissionFactor,
     guidance: list[SearchHit],
     manifest: dict[str, Any],
+    narrative: str | None = None,
 ) -> str:
     first = series.points[0]
     last = series.points[-1]
@@ -83,6 +108,15 @@ def _render_markdown(
         f"- Estimated emissions: **{_format_decimal(trace.result_value)} {trace.result_unit}**"
         f" ({trace.pollutant}, location-based)",
         "",
+    ]
+    if narrative:
+        lines += [
+            "**AI-generated summary** (figures come from the calculation below):",
+            "",
+            narrative,
+            "",
+        ]
+    lines += [
         "## 2. Scope and reporting period",
         "",
         f"- Indicator: `{parameters.indicator_id}`",
@@ -157,6 +191,7 @@ def build_report(
     organization: Organization,
     parameters: ReportParameters,
     embedder: Embedder,
+    narrator: Narrator | None = None,
 ) -> Report:
     """Generate and stage a report; the caller commits the transaction."""
     series = get_series(
@@ -195,6 +230,22 @@ def build_report(
     )
     guidance = search_chunks(session, parameters.guidance_query, embedder=embedder, limit=5)
 
+    narrative: str | None = None
+    if narrator is not None:
+        try:
+            narrative = narrator(
+                _narrative_prompt(
+                    organization=organization,
+                    series=series,
+                    total=total,
+                    unit=unit,
+                    trace=trace,
+                    guidance=guidance,
+                )
+            ).strip()
+        except LlmError:
+            narrative = None
+
     manifest: dict[str, Any] = {
         "report_type": REPORT_TYPE,
         "parameters": _parameters_payload(parameters),
@@ -204,6 +255,7 @@ def build_report(
         "dataset_release_ids": sorted({str(point.dataset_release_id) for point in series.points}),
         "calculation_engine_version": trace.engine_version,
         "embedding_model": embedder.name,
+        "llm_narrative": narrative is not None,
         "generated_at": datetime.now(UTC).isoformat(),
     }
 
@@ -221,6 +273,7 @@ def build_report(
             factor=factor,
             guidance=guidance,
             manifest=manifest,
+            narrative=narrative,
         ),
         reproducibility_manifest=manifest,
     )

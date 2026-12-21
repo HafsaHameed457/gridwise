@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     eia_api_key: str | None = None
     embedding_provider: str = "hash"
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
 
 
 @lru_cache
