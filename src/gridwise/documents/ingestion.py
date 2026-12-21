@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from gridwise.documents.chunking import chunk_markdown
+from gridwise.documents.embeddings import Embedder
 from gridwise.documents.models import Document, DocumentChunk
 
 
@@ -23,6 +24,7 @@ def ingest_text_document(
     publication_date: date | None = None,
     version: str | None = None,
     max_chars: int = 1200,
+    embedder: Embedder | None = None,
 ) -> Document:
     """Store a document and its chunks, idempotently by content hash."""
     content_hash = text_hash(text)
@@ -43,6 +45,7 @@ def ingest_text_document(
     session.flush()
 
     for chunk in chunk_markdown(text, max_chars=max_chars):
+        embedding = embedder.embed([chunk.text])[0] if embedder is not None else None
         session.add(
             DocumentChunk(
                 document_id=document.id,
@@ -50,6 +53,8 @@ def ingest_text_document(
                 text=chunk.text,
                 section_path=chunk.section_path,
                 content_hash=text_hash(chunk.text),
+                embedding=embedding,
+                embedding_model=embedder.name if embedder is not None else None,
             )
         )
     return document
