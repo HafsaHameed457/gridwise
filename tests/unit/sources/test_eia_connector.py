@@ -56,3 +56,13 @@ def test_invalid_payload_raises() -> None:
         parse_eia_v2_response({"response": {"data": [{"value": "1"}]}})
     with pytest.raises(EiaParseError):
         parse_eia_v2_response({"response": {"data": [{"period": "2024-01", "value": "abc"}]}})
+
+
+def test_fetch_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from gridwise.config import Settings
+    from gridwise.sources.connectors import eia
+
+    monkeypatch.setattr(eia, "get_settings", lambda: Settings(eia_api_key=None))
+
+    with pytest.raises(eia.EiaApiError, match="not set"):
+        eia.fetch_eia_v2("electricity/rto/fuel-type-data/data/")

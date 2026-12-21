@@ -10,11 +10,38 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+import httpx
+
+from gridwise.config import get_settings
+
 EIA_V2_SCHEMA_VERSION = "eia-v2"
+EIA_BASE_URL = "https://api.eia.gov/v2"
 
 
 class EiaParseError(ValueError):
     """Raised when an EIA payload does not match the expected v2 shape."""
+
+
+class EiaApiError(RuntimeError):
+    """Raised when the EIA API cannot be reached or returns an error."""
+
+
+def fetch_eia_v2(path: str, *, params: dict[str, str] | None = None) -> dict[str, Any]:
+    """Fetch one EIA API v2 payload. The API key comes from settings, never arguments."""
+    api_key = get_settings().eia_api_key
+    if not api_key:
+        raise EiaApiError("GRIDWISE_EIA_API_KEY is not set")
+
+    url = f"{EIA_BASE_URL}/{path.lstrip('/')}"
+    with httpx.Client(timeout=30) as client:
+        response = client.get(url, params={"api_key": api_key, **(params or {})})
+    if response.status_code != httpx.codes.OK:
+        raise EiaApiError(f"EIA request failed: {response.status_code} {response.text[:200]}")
+
+    payload: Any = response.json()
+    if not isinstance(payload, dict):
+        raise EiaApiError("EIA returned a non-object payload")
+    return payload
 
 
 @dataclass(frozen=True)
