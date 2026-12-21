@@ -75,7 +75,7 @@ def _parse_value(raw: Any) -> Decimal | None:
         raise EiaParseError(f"Invalid EIA value: {raw!r}") from exc
 
 
-def parse_eia_v2_response(payload: dict[str, Any]) -> EiaRelease:
+def parse_eia_v2_response(payload: dict[str, Any], *, value_field: str = "value") -> EiaRelease:
     response = payload.get("response")
     if not isinstance(response, dict):
         raise EiaParseError("Missing 'response' object")
@@ -91,13 +91,18 @@ def parse_eia_v2_response(payload: dict[str, Any]) -> EiaRelease:
         if not isinstance(period, str) or not period:
             raise EiaParseError(f"Record {index} has no period")
         units = record.get("units")
+        if units is None:
+            # EIA v2 names units per field, e.g. "generation-units".
+            units = record.get(f"{value_field}-units")
         metadata = {
-            key: value for key, value in record.items() if key not in {"period", "value", "units"}
+            key: value
+            for key, value in record.items()
+            if key not in {"period", value_field, "units", f"{value_field}-units"}
         }
         observations.append(
             EiaObservation(
                 period=period,
-                value=_parse_value(record.get("value")),
+                value=_parse_value(record.get(value_field)),
                 units=units if isinstance(units, str) else None,
                 metadata=metadata,
             )
