@@ -7,6 +7,7 @@ from gridwise.config import get_settings
 from gridwise.db import Base
 
 # Import models so they are registered on Base.metadata for autogenerate.
+import gridwise.energy_data.models  # noqa: F401  # isort: skip
 import gridwise.identity.models  # noqa: F401  # isort: skip
 import gridwise.organizations.models  # noqa: F401  # isort: skip
 import gridwise.sources.models  # noqa: F401  # isort: skip
