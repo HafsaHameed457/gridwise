@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_name: str = "GridWise"
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
+    database_url: str = "postgresql+psycopg://gridwise:gridwise@localhost:5432/gridwise"
 
 
 @lru_cache
