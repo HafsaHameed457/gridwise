@@ -51,3 +51,20 @@ export GRIDWISE_EMBEDDING_PROVIDER=fastembed
 The default `hash` provider is deterministic and only meant for tests. Chunks
 record which model embedded them, and retrieval ignores vectors from a
 different model.
+
+## Running with Docker
+
+```bash
+docker compose up --build       # API on http://localhost:8000, Postgres on 5432
+docker compose run --rm api alembic upgrade head   # apply migrations
+```
+
+The API image can also be deployed alone:
+
+```bash
+docker build -t gridwise-api .
+docker run -p 8000:8000 -e GRIDWISE_DATABASE_URL="postgresql+psycopg://..." gridwise-api
+```
+
+At deploy time set `GRIDWISE_DATABASE_URL` (for example the Neon connection
+string) and, for the MCP server, `GRIDWISE_API_KEY`.

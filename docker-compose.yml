@@ -15,5 +15,15 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    build: .
+    environment:
+      GRIDWISE_DATABASE_URL: postgresql+psycopg://gridwise:gridwise@db:5432/gridwise
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db_data:
