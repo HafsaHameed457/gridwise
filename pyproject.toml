@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 gridwise-mcp = "gridwise.mcp_server.__main__:main"
+gridwise-demo = "gridwise.demo.__main__:main"
 
 [project.optional-dependencies]
 embeddings = [
