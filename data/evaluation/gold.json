@@ -1,0 +1,53 @@
+{
+  "calculation_cases": [
+    {
+      "name": "mwh_x_kg_per_mwh",
+      "consumption": "125.5",
+      "consumption_unit": "MWh",
+      "factor_value": "0.4",
+      "factor_unit": "kg CO2/MWh",
+      "pollutant": "CO2",
+      "expected_result": "50.20",
+      "expected_unit": "kg CO2"
+    },
+    {
+      "name": "kwh_x_kg_per_mwh",
+      "consumption": "125500",
+      "consumption_unit": "kWh",
+      "factor_value": "0.4",
+      "factor_unit": "kg CO2/MWh",
+      "pollutant": "CO2",
+      "expected_result": "50.20",
+      "expected_unit": "kg CO2"
+    },
+    {
+      "name": "lb_factor_normalized",
+      "consumption": "1",
+      "consumption_unit": "MWh",
+      "factor_value": "1000",
+      "factor_unit": "lb CO2/MWh",
+      "pollutant": "CO2",
+      "expected_result": "453.592370",
+      "expected_unit": "kg CO2"
+    }
+  ],
+  "conversion_cases": [
+    { "name": "kwh_to_mwh", "value": "125500", "unit": "kWh", "expected": "125.5" },
+    { "name": "gwh_to_mwh", "value": "2", "unit": "GWh", "expected": "2000" }
+  ],
+  "retrieval_cases": [
+    {
+      "name": "first_hit_relevant",
+      "retrieved": ["compressed-air", "solar", "boilers"],
+      "expected": ["compressed-air"],
+      "k": 3
+    },
+    {
+      "name": "second_hit_relevant",
+      "retrieved": ["solar", "boilers", "compressed-air"],
+      "expected": ["boilers", "compressed-air"],
+      "k": 3,
+      "min_rr": 0.3
+    }
+  ]
+}

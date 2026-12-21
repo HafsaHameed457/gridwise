@@ -25,6 +25,7 @@ gridwise-mcp = "gridwise.mcp_server.__main__:main"
 gridwise-demo = "gridwise.demo.__main__:main"
 gridwise-pull-eia = "gridwise.sources.pull_eia:main"
 gridwise-scheduler = "gridwise.scheduler:main"
+gridwise-evaluate = "gridwise.evaluation.runner:main"
 
 [project.optional-dependencies]
 embeddings = [
