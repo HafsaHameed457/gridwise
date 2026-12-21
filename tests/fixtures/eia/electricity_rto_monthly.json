@@ -1,0 +1,53 @@
+{
+  "response": {
+    "total": "4",
+    "dateFormat": "YYYY-MM",
+    "frequency": "monthly",
+    "data": [
+      {
+        "period": "2024-01",
+        "respondent": "CISO",
+        "respondent-name": "California Independent System Operator",
+        "fueltype": "NG",
+        "type-name": "Net generation",
+        "value": "1234.5",
+        "units": "megawatthours"
+      },
+      {
+        "period": "2024-01",
+        "respondent": "CISO",
+        "respondent-name": "California Independent System Operator",
+        "fueltype": "SUN",
+        "type-name": "Net generation",
+        "value": "512.25",
+        "units": "megawatthours"
+      },
+      {
+        "period": "2024-02",
+        "respondent": "CISO",
+        "respondent-name": "California Independent System Operator",
+        "fueltype": "NG",
+        "type-name": "Net generation",
+        "value": "",
+        "units": "megawatthours"
+      },
+      {
+        "period": "2024-02",
+        "respondent": "CISO",
+        "respondent-name": "California Independent System Operator",
+        "fueltype": "SUN",
+        "type-name": "Net generation",
+        "value": "640.1",
+        "units": "megawatthours"
+      }
+    ]
+  },
+  "request": {
+    "command": "/v2/electricity/rto/fuel-type-data/data/",
+    "params": {
+      "frequency": "monthly",
+      "respondent": "CISO"
+    }
+  },
+  "apiVersion": "2.1.6"
+}
