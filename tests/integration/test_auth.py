@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from gridwise.api.main import create_app
 from gridwise.db import Base, get_session
 from gridwise.identity.api_keys import generate_api_key
-from gridwise.identity.models import ApiKey
+from gridwise.identity.models import ApiKey, Membership, Role, User
 from gridwise.organizations.models import Organization
 
 
@@ -28,8 +28,10 @@ def client_and_keys() -> Iterator[tuple[TestClient, dict[str, str]]]:
     keys: dict[str, str] = {}
     with factory() as session:
         org = Organization(name="Acme Industries", slug="acme")
-        session.add(org)
+        user = User(email="analyst@acme.example")
+        session.add_all([org, user])
         session.flush()
+        session.add(Membership(user_id=user.id, organization_id=org.id, role=Role.ADMIN))
 
         def add_key(name: str, **kwargs: Any) -> None:
             plaintext, prefix, key_hash = generate_api_key()
@@ -37,6 +39,7 @@ def client_and_keys() -> Iterator[tuple[TestClient, dict[str, str]]]:
             session.add(
                 ApiKey(
                     organization_id=org.id,
+                    user_id=user.id,
                     name=name,
                     prefix=prefix,
                     key_hash=key_hash,

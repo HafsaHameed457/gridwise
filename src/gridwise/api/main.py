@@ -3,12 +3,14 @@ from fastapi import FastAPI
 from gridwise import __version__
 from gridwise.config import Settings, get_settings
 from gridwise.identity.router import router as identity_router
+from gridwise.organizations.router import router as organizations_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
     app = FastAPI(title=resolved.app_name, version=__version__)
     app.include_router(identity_router)
+    app.include_router(organizations_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
