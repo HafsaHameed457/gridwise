@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     groq_api_key: str | None = None
     groq_model: str = "openai/gpt-oss-120b"
+    ingest_interval_hours: int = 24
 
 
 @lru_cache
