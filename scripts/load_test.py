@@ -29,9 +29,11 @@ def main() -> None:
     parser.add_argument("--concurrency", type=int, default=10)
     args = parser.parse_args()
 
-    with httpx.Client(timeout=30) as client:
-        with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
-            results = list(pool.map(lambda _: _one(client, args.url), range(args.requests)))
+    with (
+        httpx.Client(timeout=30) as client,
+        ThreadPoolExecutor(max_workers=args.concurrency) as pool,
+    ):
+        results = list(pool.map(lambda _: _one(client, args.url), range(args.requests)))
 
     latencies = sorted(latency for latency, _ok in results)
     errors = sum(1 for _latency, ok in results if not ok)
@@ -40,10 +42,7 @@ def main() -> None:
         index = max(0, min(len(latencies) - 1, int(round(p / 100 * len(latencies))) - 1))
         return latencies[index]
 
-    print(
-        f"requests={len(results)} errors={errors} "
-        f"error_rate={errors / len(results):.2%}"
-    )
+    print(f"requests={len(results)} errors={errors} error_rate={errors / len(results):.2%}")
     print(
         f"p50={percentile(50):.0f}ms p95={percentile(95):.0f}ms "
         f"p99={percentile(99):.0f}ms mean={statistics.mean(latencies):.0f}ms"
