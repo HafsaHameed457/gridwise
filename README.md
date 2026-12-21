@@ -26,3 +26,13 @@ pip install -e ".[dev]"
 pytest
 ruff check .
 ```
+
+## Database migrations
+
+Alembic reads `GRIDWISE_DATABASE_URL` (from the environment or `.env`).
+
+```bash
+alembic upgrade head                          # apply migrations
+alembic revision --autogenerate -m "change"    # create a migration from model changes
+alembic check                                 # verify models and schema agree
+```
