@@ -36,3 +36,16 @@ alembic upgrade head                          # apply migrations
 alembic revision --autogenerate -m "change"    # create a migration from model changes
 alembic check                                 # verify models and schema agree
 ```
+
+## Embeddings
+
+Free local embeddings run on CPU via `fastembed` (no API key):
+
+```bash
+pip install "gridwise[embeddings]"
+export GRIDWISE_EMBEDDING_PROVIDER=fastembed
+```
+
+The default `hash` provider is deterministic and only meant for tests. Chunks
+record which model embedded them, and retrieval ignores vectors from a
+different model.

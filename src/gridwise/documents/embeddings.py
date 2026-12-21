@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from functools import lru_cache
 from typing import Protocol
 
+from gridwise.config import get_settings
 from gridwise.documents.text import tokenize
 
 
@@ -47,9 +48,29 @@ class HashEmbedder:
         return [self.embed_one(text) for text in texts]
 
 
+class FastEmbedder:
+    """Free local CPU embeddings via fastembed. No API key or account required."""
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5") -> None:
+        try:
+            from fastembed import TextEmbedding
+        except ImportError as exc:
+            raise RuntimeError(
+                "fastembed is not installed; run: pip install 'gridwise[embeddings]'"
+            ) from exc
+        self.name = f"fastembed:{model_name}"
+        self._model = TextEmbedding(model_name=model_name)
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [vector.tolist() for vector in self._model.embed(list(texts))]
+
+
 @lru_cache
 def get_embedder() -> Embedder:
-    """The configured embedder. Replace the default when a provider is configured."""
+    """The configured embedder: local fastembed model or the hash default."""
+    settings = get_settings()
+    if settings.embedding_provider == "fastembed":
+        return FastEmbedder(settings.embedding_model)
     return HashEmbedder()
 
 

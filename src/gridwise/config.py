@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://gridwise:gridwise@localhost:5432/gridwise"
     api_key: str | None = None
+    embedding_provider: str = "hash"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
 
 
 @lru_cache

@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
@@ -65,3 +67,22 @@ def test_limit_is_respected() -> None:
         hits = search_chunks(session, "tariffs leaks", embedder=embedder, limit=1)
 
     assert len(hits) == 1
+
+
+class OtherModelEmbedder:
+    name = "other-model"
+
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+
+def test_embeddings_from_another_model_are_not_compared() -> None:
+    embedder = HashEmbedder()
+    with _session() as session:
+        _ingest_all(session, embedder)
+
+        hits = search_chunks(session, "compressed air leaks", embedder=OtherModelEmbedder())
+
+    assert hits
+    assert all(hit.dense_score == 0.0 for hit in hits)
+    assert hits[0].lexical_score > 0

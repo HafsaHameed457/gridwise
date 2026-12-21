@@ -9,7 +9,6 @@ import math
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -63,6 +62,16 @@ def _rrf_weights(scores: Sequence[float]) -> dict[int, float]:
     return {index: 1.0 / (_RRF_K + rank) for rank, index in enumerate(ranking, start=1)}
 
 
+def _dense_score(query_vector: Sequence[float], chunk: DocumentChunk, embedder_name: str) -> float:
+    # Only compare vectors produced by the same embedding model.
+    if not chunk.embedding or chunk.embedding_model != embedder_name:
+        return 0.0
+    embedding = chunk.embedding
+    if len(embedding) != len(query_vector):
+        return 0.0
+    return cosine_similarity(query_vector, embedding)
+
+
 def search_chunks(
     session: Session,
     query: str,
@@ -81,12 +90,7 @@ def search_chunks(
     query_terms = tokenize(query)
     tokenized = [tokenize(chunk.text) for chunk in chunks]
 
-    dense_scores = [
-        cosine_similarity(query_vector, cast(list[float], chunk.embedding or []))
-        if chunk.embedding
-        else 0.0
-        for chunk in chunks
-    ]
+    dense_scores = [_dense_score(query_vector, chunk, embedder.name) for chunk in chunks]
     lexical_scores = _bm25_scores(query_terms, tokenized)
 
     dense_rank = _rrf_weights(dense_scores)
