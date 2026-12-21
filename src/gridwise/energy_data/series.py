@@ -16,6 +16,7 @@ class SeriesPoint:
     value: Decimal | None
     unit_symbol: str
     observation_status: str
+    dataset_release_id: uuid.UUID
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ def get_series(
             value=observation.value,
             unit_symbol=observation.unit.symbol,
             observation_status=observation.observation_status,
+            dataset_release_id=observation.dataset_release_id,
         )
         for observation in session.scalars(stmt)
     )

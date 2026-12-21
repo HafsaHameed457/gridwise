@@ -12,6 +12,7 @@ import gridwise.emissions.models  # noqa: F401  # isort: skip
 import gridwise.energy_data.models  # noqa: F401  # isort: skip
 import gridwise.identity.models  # noqa: F401  # isort: skip
 import gridwise.organizations.models  # noqa: F401  # isort: skip
+import gridwise.reports.models  # noqa: F401  # isort: skip
 import gridwise.sources.models  # noqa: F401  # isort: skip
 
 config = context.config

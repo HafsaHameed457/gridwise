@@ -7,6 +7,7 @@ from gridwise.emissions.router import router as emissions_router
 from gridwise.energy_data.router import router as energy_router
 from gridwise.identity.router import router as identity_router
 from gridwise.organizations.router import router as organizations_router
+from gridwise.reports.router import router as reports_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,6 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(energy_router)
     app.include_router(emissions_router)
     app.include_router(knowledge_router)
+    app.include_router(reports_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
