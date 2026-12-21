@@ -11,6 +11,9 @@ dist/
 .venv/
 venv/
 
+# Raw downloaded datasets (never commit bulk data)
+data/raw/
+
 # Tooling caches
 .pytest_cache/
 .ruff_cache/

@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from gridwise.documents.embeddings import Embedder, cosine_similarity
@@ -20,6 +20,10 @@ from gridwise.documents.text import tokenize
 _BM25_K1 = 1.5
 _BM25_B = 0.75
 _RRF_K = 60
+# Upper bound on chunks scored in Python per query. On Postgres the GIN
+# full-text index narrows this to matching chunks first; the cap keeps
+# worst-case latency bounded for very common terms.
+_CANDIDATE_LIMIT = 1000
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,40 @@ def _dense_score(query_vector: Sequence[float], chunk: DocumentChunk, embedder_n
     return cosine_similarity(query_vector, embedding)
 
 
+def _candidate_chunks(session: Session, query: str) -> list[DocumentChunk]:
+    """Cheaply narrow the chunks that need scoring.
+
+    On Postgres, full-text search uses the GIN index on the chunk text, so only
+    matching rows are loaded. Other dialects (used in tests) scan at most
+    _CANDIDATE_LIMIT rows. Scoring then runs in Python over this candidate set.
+    """
+    stmt = (
+        select(DocumentChunk)
+        .options(joinedload(DocumentChunk.document))
+        .order_by(DocumentChunk.id)
+        .limit(_CANDIDATE_LIMIT)
+    )
+    if session.get_bind().dialect.name == "postgresql":
+        tsquery = func.plainto_tsquery("english", query)
+        tsvector = func.to_tsvector("english", DocumentChunk.text)
+        stmt = stmt.where(tsvector.op("@@")(tsquery))
+
+    chunks = list(session.scalars(stmt))
+    if chunks:
+        return chunks
+
+    # No lexical match (or non-Postgres): fall back to a bounded scan so
+    # dense-only matches still have a chance.
+    return list(
+        session.scalars(
+            select(DocumentChunk)
+            .options(joinedload(DocumentChunk.document))
+            .order_by(DocumentChunk.id)
+            .limit(_CANDIDATE_LIMIT)
+        )
+    )
+
+
 def search_chunks(
     session: Session,
     query: str,
@@ -80,9 +118,7 @@ def search_chunks(
     limit: int = 10,
 ) -> list[SearchHit]:
     """Rank chunks for a query. Returns at most limit hits with a non-zero signal."""
-    chunks = session.scalars(
-        select(DocumentChunk).options(joinedload(DocumentChunk.document))
-    ).all()
+    chunks = _candidate_chunks(session, query)
     if not chunks:
         return []
 
