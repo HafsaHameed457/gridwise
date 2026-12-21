@@ -26,5 +26,6 @@ htmlcov/
 # IDE / OS
 .idea/
 .vscode/
+.vercel/
 .DS_Store
 Thumbs.db

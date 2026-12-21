@@ -68,3 +68,12 @@ docker run -p 8000:8000 -e GRIDWISE_DATABASE_URL="postgresql+psycopg://..." grid
 
 At deploy time set `GRIDWISE_DATABASE_URL` (for example the Neon connection
 string) and, for the MCP server, `GRIDWISE_API_KEY`.
+
+## Deploying to Vercel
+
+`vercel.json`, `api/index.py`, and `requirements.txt` at the repository root
+deploy the API as a Python serverless function. Add the environment variables
+(NEON `GRIDWISE_DATABASE_URL`, optionally `GRIDWISE_EIA_API_KEY` and
+`GRIDWISE_EMBEDDING_PROVIDER`) in the Vercel project settings. Note that the
+MCP server and scheduled ingestion are long-running processes and do not run on
+Vercel.
