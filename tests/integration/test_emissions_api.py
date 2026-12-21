@@ -18,7 +18,7 @@ from gridwise.sources.models import DatasetRelease, DataSource
 
 
 @pytest.fixture
-def client_and_factor_id() -> Iterator[tuple[TestClient, str, str]]:
+def client_and_factor_id() -> Iterator[tuple[TestClient, str, str, str]]:
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
         poolclass=StaticPool,
@@ -66,8 +66,26 @@ def client_and_factor_id() -> Iterator[tuple[TestClient, str, str]]:
             factor_type="location-based grid average",
         )
         session.add(factor)
+
+        other_org = Organization(name="Other Industries", slug="other")
+        other_user = User(email="analyst@other.example")
+        session.add_all([other_org, other_user])
+        session.flush()
+        session.add(
+            Membership(user_id=other_user.id, organization_id=other_org.id, role=Role.ADMIN)
+        )
+        other_plaintext, other_prefix, other_hash = generate_api_key()
+        session.add(
+            ApiKey(
+                user_id=other_user.id,
+                organization_id=other_org.id,
+                name="other key",
+                prefix=other_prefix,
+                key_hash=other_hash,
+            )
+        )
         session.commit()
-        ids = (str(factor.id), plaintext)
+        ids = (str(factor.id), plaintext, other_plaintext)
 
     def override() -> Iterator[Session]:
         with factory() as session:
@@ -86,14 +104,14 @@ def _body(factor_id: str, value: str = "125.5", unit: str = "MWh") -> dict[str, 
     }
 
 
-def test_calculate_requires_auth(client_and_factor_id: tuple[TestClient, str, str]) -> None:
-    client, factor_id, _key = client_and_factor_id
+def test_calculate_requires_auth(client_and_factor_id: tuple[TestClient, str, str, str]) -> None:
+    client, factor_id, _key, _other_key = client_and_factor_id
 
     assert client.post("/api/v1/emissions/calculate", json=_body(factor_id)).status_code == 401
 
 
-def test_calculate_returns_trace(client_and_factor_id: tuple[TestClient, str, str]) -> None:
-    client, factor_id, key = client_and_factor_id
+def test_calculate_returns_trace(client_and_factor_id: tuple[TestClient, str, str, str]) -> None:
+    client, factor_id, key, _other_key = client_and_factor_id
 
     response = client.post(
         "/api/v1/emissions/calculate",
@@ -110,9 +128,9 @@ def test_calculate_returns_trace(client_and_factor_id: tuple[TestClient, str, st
 
 
 def test_calculate_unknown_factor_is_404(
-    client_and_factor_id: tuple[TestClient, str, str],
+    client_and_factor_id: tuple[TestClient, str, str, str],
 ) -> None:
-    client, _factor_id, key = client_and_factor_id
+    client, _factor_id, key, _other_key = client_and_factor_id
 
     response = client.post(
         "/api/v1/emissions/calculate",
@@ -124,9 +142,9 @@ def test_calculate_unknown_factor_is_404(
 
 
 def test_calculate_incompatible_unit_is_422(
-    client_and_factor_id: tuple[TestClient, str, str],
+    client_and_factor_id: tuple[TestClient, str, str, str],
 ) -> None:
-    client, factor_id, key = client_and_factor_id
+    client, factor_id, key, _other_key = client_and_factor_id
 
     response = client.post(
         "/api/v1/emissions/calculate",
@@ -135,3 +153,52 @@ def test_calculate_incompatible_unit_is_422(
     )
 
     assert response.status_code == 422
+
+
+def test_calculation_is_persisted_and_retrievable(
+    client_and_factor_id: tuple[TestClient, str, str, str],
+) -> None:
+    client, factor_id, key, _other_key = client_and_factor_id
+    headers = {"Authorization": f"Bearer {key}"}
+
+    created = client.post("/api/v1/emissions/calculate", json=_body(factor_id), headers=headers)
+    calculation_id = created.json()["calculation_id"]
+    fetched = client.get(f"/api/v1/emissions/calculations/{calculation_id}", headers=headers)
+
+    assert fetched.status_code == 200
+    body = fetched.json()
+    assert body["id"] == calculation_id
+    assert Decimal(str(body["result_value"])) == Decimal("50.20")
+    assert body["input_payload"]["electricity_consumption"]["unit"] == "MWh"
+
+
+def test_calculation_of_another_organization_is_hidden(
+    client_and_factor_id: tuple[TestClient, str, str, str],
+) -> None:
+    client, factor_id, key, other_key = client_and_factor_id
+
+    created = client.post(
+        "/api/v1/emissions/calculate",
+        json=_body(factor_id),
+        headers={"Authorization": f"Bearer {key}"},
+    )
+    calculation_id = created.json()["calculation_id"]
+    response = client.get(
+        f"/api/v1/emissions/calculations/{calculation_id}",
+        headers={"Authorization": f"Bearer {other_key}"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_unknown_calculation_is_404(
+    client_and_factor_id: tuple[TestClient, str, str, str],
+) -> None:
+    client, _factor_id, key, _other_key = client_and_factor_id
+
+    response = client.get(
+        "/api/v1/emissions/calculations/00000000-0000-0000-0000-000000000000",
+        headers={"Authorization": f"Bearer {key}"},
+    )
+
+    assert response.status_code == 404
