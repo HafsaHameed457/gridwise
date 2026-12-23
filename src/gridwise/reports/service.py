@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 
 from gridwise.documents.embeddings import Embedder
 from gridwise.documents.retrieval import SearchHit, search_chunks
-from gridwise.emissions.calculation import CalculationTrace, Factor, calculate_electricity_emissions
+from gridwise.emissions.calculation import (
+    CalculationError,
+    CalculationTrace,
+    Factor,
+    calculate_electricity_emissions,
+)
 from gridwise.emissions.models import EmissionFactor
 from gridwise.energy_data.series import Series, get_series
 from gridwise.llm import LlmError, Narrator
@@ -21,8 +26,9 @@ REPORT_TYPE = "energy_sustainability"
 DATA_NOTICE = (
     "This report combines ingested energy observations with a public grid "
     "emission factor. The emissions figure is an estimate, not an audited "
-    "inventory. Synthetic facility data: not used in this report."
+    "inventory."
 )
+SYNTHETIC_NOTICE = "This report uses synthetic demonstration data, not real measurements."
 
 
 class ReportError(ValueError):
@@ -99,7 +105,12 @@ def _render_markdown(
         f"**Organization:** {organization.name}",
         f"**Generated:** {manifest['generated_at']}",
         "",
-        f"> **Data notice:** {DATA_NOTICE}",
+        f"> **Data notice:** {DATA_NOTICE}"
+        + (
+            f" {SYNTHETIC_NOTICE}"
+            if any(point.observation_status == "synthetic" for point in series.points)
+            else ""
+        ),
         "",
         "## 1. Executive summary",
         "",
@@ -173,7 +184,8 @@ def _render_markdown(
     lines += [
         "## 6. Sources",
         "",
-        f"- Emissions factor: EPA eGRID dataset release `{factor.dataset_release_id}`",
+        f"- Emissions factor: dataset release `{factor.dataset_release_id}`."
+        f" {factor.methodology_notes or ''}".rstrip(),
         *[f"- {hit.document_title}: {hit.document_url}" for hit in guidance],
         "",
         "## 7. Reproducibility manifest",
@@ -218,16 +230,19 @@ def build_report(
     if factor is None:
         raise ReportError("Emission factor not found")
 
-    trace = calculate_electricity_emissions(
-        consumption=total,
-        consumption_unit=unit,
-        factor=Factor(
-            value=factor.factor_value,
-            unit=factor.factor_unit,
-            pollutant=factor.pollutant,
-            factor_type=factor.factor_type,
-        ),
-    )
+    try:
+        trace = calculate_electricity_emissions(
+            consumption=total,
+            consumption_unit=unit,
+            factor=Factor(
+                value=factor.factor_value,
+                unit=factor.factor_unit,
+                pollutant=factor.pollutant,
+                factor_type=factor.factor_type,
+            ),
+        )
+    except CalculationError as exc:
+        raise ReportError(str(exc)) from exc
     guidance = search_chunks(session, parameters.guidance_query, embedder=embedder, limit=5)
 
     narrative: str | None = None

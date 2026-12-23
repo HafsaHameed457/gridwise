@@ -188,7 +188,7 @@ def test_report_is_generated_and_retrievable(
     assert "Estimated emissions:" in artifact
     assert "kg CO2" in artifact
     assert "Compressed Air Systems" in artifact
-    assert "Synthetic facility data: not used" in artifact
+    assert "synthetic demonstration data" not in artifact
     assert body["reproducibility_manifest"]["embedding_model"] == "hash-v1"
     assert body["reproducibility_manifest"]["calculation_engine_version"] == "0.1.0"
 

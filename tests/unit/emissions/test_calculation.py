@@ -6,6 +6,7 @@ from gridwise.emissions.calculation import (
     CalculationError,
     Factor,
     calculate_electricity_emissions,
+    normalize_energy_to_mwh,
 )
 
 CO2_FACTOR = Factor(value=Decimal("0.4"), unit="kg CO2/MWh", pollutant="CO2")
@@ -62,3 +63,7 @@ def test_rejects_negative_inputs() -> None:
         calculate_electricity_emissions(
             consumption=Decimal("-1"), consumption_unit="MWh", factor=CO2_FACTOR
         )
+
+
+def test_thousand_mwh_is_converted() -> None:
+    assert normalize_energy_to_mwh(Decimal("2"), "thousand MWh") == Decimal("2000")

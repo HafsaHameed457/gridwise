@@ -15,6 +15,7 @@ _ENERGY_TO_MWH: dict[str, Decimal] = {
     "kWh": Decimal("0.001"),
     "MWh": Decimal("1"),
     "GWh": Decimal("1000"),
+    "thousand MWh": Decimal("1000"),
 }
 
 _MASS_TO_KG: dict[str, Decimal] = {

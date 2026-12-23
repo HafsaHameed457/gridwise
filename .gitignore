@@ -32,3 +32,6 @@ htmlcov/
 .vercel/
 .DS_Store
 Thumbs.db
+
+# Local SQLite database
+local.db
