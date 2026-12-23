@@ -19,10 +19,9 @@ There is no web frontend; you use it through the REST API or the MCP server.
 | Vercel dashboard (owner only) | https://vercel.com/hafsahameed457/gridwise |
 | Repository | https://github.com/HafsaHameed457/gridwise |
 
-> **Status on 2026-12-23:** the deployed build (commit `9c82d90`) answers `404` on every
-> route, because a catch-all rewrite in `vercel.json` sent every request to the app as
-> `/api/index`. The rewrite has been removed; the links will work once that change is
-> pushed, redeployed and checked.
+> **Checked 2026-12-23** (commit `ef60bcb`): `/health`, `/ready`, `/docs` and `/openapi.json` return
+> `200`, and protected routes return `401` without a valid key. Authenticated routes were
+> tested locally, not on the live site.
 
 ## Deployment details
 
